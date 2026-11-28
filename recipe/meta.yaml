@@ -80,7 +80,7 @@ test:
     # h4cc must work from the installed package, static (its default) and shared.
     - test -z "$(grep -l _build_env ${PREFIX}/bin/h4cc)"  # [not win]
     # (One command per line: under set -e a failure left of && does not stop the test.)
-    # Static links on linux need an XDR library glibc no longer links (also with build 7).
+    # Static links on linux fail: libmfhdf.a needs xdr_*, unlinkable there (also with build 7).
     - h4cc h4cctest.c -o h4cc-static  # [osx]
     - ./h4cc-static  # [osx]
     - h4cc -shlib h4cctest.c -o h4cc-shared  # [not win]
