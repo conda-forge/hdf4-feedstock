@@ -1,7 +1,9 @@
 Description: Print netCDF long data as long in ncdump
  The long format is "%ld", but nclong is an int on LP64 targets, so ncdump
  printed negative values as large positive ones (-2 as 4294967294).  Cast to
- long, as the attribute printer already casts to int.
+ long, as the attribute printer already casts to int.  A variable's own C_format
+ attribute still takes precedence; "%ld" (netCDF-2 style) now matches, "%d"
+ gets a long, which is harmless on the little-endian LP64 targets built here.
 Author: Ash Pera <ashley.pera@noaa.gov>
 Forwarded: no
 Last-Updated: 2026-11-28

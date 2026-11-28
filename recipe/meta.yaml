@@ -20,6 +20,7 @@ source:
     - patches/cmake-config-fortran-targets.patch  # COMPONENTS Fortran named non-existent hdf4:: targets
     - patches/cmake-xdr-lib-name.patch  # bundled XDR (macOS) as libhdf4_xdr, not the generic libxdr
     - patches/ncdump-nclong-format.patch  # h4_ncdump printed negative longs as large positives
+    - patches/netcdf-header-encode.patch  # rewriting a netCDF header wrote zero counts and a garbage magic
 
 build:
   number: 8
@@ -39,7 +40,6 @@ requirements:
     - flex        # [not win]
     - {{ compiler('c') }}
     - {{ stdlib("c") }}
-    - {{ compiler('cxx') }}
     - {{ compiler('fortran') }}  # [not win]
   host:
     - zlib
@@ -52,6 +52,7 @@ test:
     - cmaketest/CMakeLists.txt
     - nc3test.cdl
     - nc3read.c
+    - nc3write.c
   requires:
     - {{ compiler('c') }}  # [not win]
     - {{ compiler('fortran') }}  # [not win]
@@ -114,6 +115,13 @@ test:
     - h4cc -shlib nc3read.c -o nc3read  # [not win]
     - ./nc3read  # [not win]
     - h4_ncdump nc3test.nc | grep -q 'v = 1, -2, 2147483647'  # [not win]
+    # Header rewrites through the SD API (see nc3write.c); netcdf-c must still read the file.
+    - cp nc3test.nc nc3w.nc  # [not win]
+    - h4cc -shlib nc3write.c -o nc3write  # [not win]
+    - ./nc3write nc3w.nc  # [not win]
+    - ncdump nc3w.nc > nc3w.cdl  # [not win]
+    - grep -q 'v:a = 7' nc3w.cdl  # [not win]
+    - grep -q 'v = 1, -2, 2147483647' nc3w.cdl  # [not win]
 
 about:
   home: http://www.hdfgroup.org/HDF4/

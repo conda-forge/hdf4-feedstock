@@ -3,6 +3,7 @@ dimensions:
   x = 3 ;
 variables:
   int v(x) ;
+    v:a = 5 ;
 data:
   v = 1, -2, 2147483647 ;
 }

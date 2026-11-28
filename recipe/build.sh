@@ -102,7 +102,7 @@ fi
 # libz.so/libz.dylib come only with the zlib dev package; hdf4 depends on libzlib,
 # so h4cc and the CMake targets link its versioned file instead.
 if [[ "${target_platform}" == osx-* ]]; then zlib_rt=libz.1.dylib; else zlib_rt=libz.so.1; fi
-sed -i.bak "s|${PREFIX}/lib/libz${SHLIB_EXT}|${PREFIX}/lib/${zlib_rt}|g" "${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake"
+sed -i.bak "s|${PREFIX}/lib/libz${SHLIB_EXT}\([;\"]\)|${PREFIX}/lib/${zlib_rt}\1|g" "${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake"
 rm -f "${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake.bak"
 h4_libs="-ljpeg \${libdir}/${zlib_rt}"
 if [[ -e "${PREFIX}/lib/libhdf4_xdr${SHLIB_EXT}" ]]; then
