@@ -1,0 +1,21 @@
+Description: Name the bundled XDR library libhdf4_xdr
+ Only macOS builds HDF4's bundled XDR (Linux uses the C library's).  Its
+ default file name, libxdr, is generic enough to clash with another package's,
+ so outside Windows install it as libhdf4_xdr; the CMake targets keep the xdr
+ name.
+Author: Ash Pera <ashley.pera@noaa.gov>
+Forwarded: not-needed (conda-forge packaging)
+Last-Updated: 2026-11-28
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -159,6 +159,10 @@
+ set (HDF4_SRC_FORTRAN_LIB_NAME  "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_SRC_FORTRAN_LIB_CORENAME}")
+ set (HDF4_MF_LIB_NAME           "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_MF_LIB_CORENAME}")
+ set (HDF4_MF_XDR_LIB_NAME       "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_MF_XDR_LIB_CORENAME}")
++if (NOT WIN32)
++  # A generic name like libxdr could clash with another package; the targets keep xdr.
++  set (HDF4_MF_XDR_LIB_NAME     "${HDF4_EXTERNAL_LIB_PREFIX}hdf4_xdr")
++endif ()
+ set (HDF4_HDF_TEST_LIB_NAME     "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_HDF_TEST_LIB_CORENAME}")
+ set (HDF4_HDF_TEST_FCSTUB_LIB_NAME     "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_HDF_TEST_FCSTUB_LIB_CORENAME}")
+ set (HDF4_MF_FCSTUB_LIB_NAME    "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_MF_FCSTUB_LIB_CORENAME}")

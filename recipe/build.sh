@@ -87,11 +87,26 @@ rm -f "${PREFIX}"/include/{netcdf.inc,error.h,alloc.h,glist.h}
 rm -f "${PREFIX}"/lib/pkgconfig/{df,hdf}-*.pc
 rm -f "${PREFIX}"/share/{COPYING,RELEASE.txt,USING_HDF4_CMake.txt}
 
+# macOS uses HDF4's bundled XDR, whose headers have generic names; prefix them
+# like hdf4_netcdf.h so they cannot clash with another package's.
+if [[ -e "${PREFIX}/include/xdr.h" ]]; then
+    mv "${PREFIX}/include/types.h" "${PREFIX}/include/hdf4_types.h"
+    mv "${PREFIX}/include/xdr.h" "${PREFIX}/include/hdf4_xdr.h"
+    sed -i.bak -E -e 's|^(#include[[:space:]]+)"types.h"|\1"hdf4_types.h"|' \
+        -e 's|^(#include[[:space:]]+)"xdr.h"|\1"hdf4_xdr.h"|' "${PREFIX}/include/local_nc.h"
+    rm -f "${PREFIX}/include/local_nc.h.bak"
+fi
+
 # CMake installs a stub h4cc that calls the build-env compiler and the deleted
 # .pc file; install the autotools h4cc instead, configured as autotools would.
-h4_libs="-ljpeg -lz"
-if [[ -e "${PREFIX}/lib/libxdr${SHLIB_EXT}" ]]; then
-    h4_libs="-lxdr ${h4_libs}"  # macOS: libmfhdf uses the bundled XDR
+# libz.so/libz.dylib come only with the zlib dev package; hdf4 depends on libzlib,
+# so h4cc and the CMake targets link its versioned file instead.
+if [[ "${target_platform}" == osx-* ]]; then zlib_rt=libz.1.dylib; else zlib_rt=libz.so.1; fi
+sed -i.bak "s|${PREFIX}/lib/libz${SHLIB_EXT}|${PREFIX}/lib/${zlib_rt}|g" "${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake"
+rm -f "${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake.bak"
+h4_libs="-ljpeg \${libdir}/${zlib_rt}"
+if [[ -e "${PREFIX}/lib/libhdf4_xdr${SHLIB_EXT}" ]]; then
+    h4_libs="-lhdf4_xdr ${h4_libs}"  # macOS: libmfhdf uses the bundled XDR
 fi
 sed -e "s|@prefix@|${PREFIX}|" -e 's|@exec_prefix@|${prefix}|' \
     -e 's|@libdir@|${exec_prefix}/lib|' -e 's|@includedir@|${prefix}/include|' \
