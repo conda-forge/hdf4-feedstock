@@ -91,6 +91,8 @@ test:
     - cmakebuild/h4c-shared  # [not win]
     - cmakebuild/h4c-static  # [osx]
     - cmakebuild/h4f-shared  # [not win]
+    # TEMPORARY (removed before merge): exported symbols, to compare with build 7.
+    - for l in df mfhdf; do ${NM} -D --defined-only ${PREFIX}/lib/lib$l.so.0 | awk -v l=$l '{print "SYM", l, $2, $3}'; done  # [linux]
 
 about:
   home: http://www.hdfgroup.org/HDF4/
