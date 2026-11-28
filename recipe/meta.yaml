@@ -19,6 +19,7 @@ source:
     - patches/cmake-keep-autotools-abi.patch  # libdf.so.0 / libmfhdf.so.0, as autotools built them
     - patches/cmake-config-fortran-targets.patch  # COMPONENTS Fortran named non-existent hdf4:: targets
     - patches/cmake-xdr-lib-name.patch  # bundled XDR (macOS) as libhdf4_xdr, not the generic libxdr
+    - patches/cmake-c-only.patch  # bare project() also enabled CXX; HDF4 has no C++ sources
     - patches/ncdump-nclong-format.patch  # h4_ncdump printed negative longs as large positives
     - patches/netcdf-header-encode.patch  # rewriting a netCDF header wrote zero counts and a garbage magic
 

@@ -54,6 +54,9 @@ cmake ${CMAKE_ARGS} \
     -D BUILD_TESTING=OFF \
     ..
 
+# HDF4 has no C++ sources; fail if any project() enabled CXX anyway.
+if ls CMakeFiles/*/CMakeCXXCompiler.cmake >/dev/null 2>&1; then echo "CXX language enabled" >&2; exit 1; fi
+
 cmake --build . -j "${CPU_COUNT}"
 cmake --install .
 
