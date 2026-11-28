@@ -73,7 +73,7 @@ popd
 
 # Avoid clashing binary names with the netcdf package (the autotools recipe did
 # the same rename).  Only present if the tools were built.
-for tool in ncdump ncgen; do
+for tool in ncdump ncgen ncdump-shared ncgen-shared; do
     if [[ -f "${PREFIX}/bin/${tool}" ]]; then
         mv "${PREFIX}/bin/${tool}" "${PREFIX}/bin/h4_${tool}"
     fi
@@ -95,12 +95,17 @@ if [[ -e "${PREFIX}/lib/libxdr${SHLIB_EXT}" ]]; then
 fi
 sed -e "s|@prefix@|${PREFIX}|" -e 's|@exec_prefix@|${prefix}|' \
     -e 's|@libdir@|${exec_prefix}/lib|' -e 's|@includedir@|${prefix}/include|' \
-    -e "s|@host_os@|${target_platform}|" -e "s|@CC@|$(basename "${CC}")|" \
+    -e "s|@host_os@|${HOST#*-*-}|" -e "s|@CC@|$(basename "${CC}")|" \
     -e 's|@CFLAGS@|-O2|' -e 's|@CPPFLAGS@||' \
     -e "s|@LDFLAGS@|-Wl,-rpath,${PREFIX}/lib|" -e "s|@LIBS@|${h4_libs}|" \
     -e 's|@enable_static@|yes|' \
     "${SRC_DIR}/hdf/util/h4cc.in" > "${PREFIX}/bin/h4cc"
 chmod 755 "${PREFIX}/bin/h4cc"
+
+# The build summary names build-env tools; keep their names, drop the paths.
+sed -i.bak -e "s| -isystem ${BUILD_PREFIX}/include||g" -e "s| -I${BUILD_PREFIX}/include||g" \
+    -e "s|${BUILD_PREFIX}/bin/||g" -e "s|${BUILD_PREFIX}|\$BUILD_PREFIX|g" "${PREFIX}/lib/libhdf4.settings"
+rm -f "${PREFIX}/lib/libhdf4.settings.bak"
 
 # Strip docs/man/examples we do not ship.
 rm -rf "${PREFIX}/share/man" "${PREFIX}/share/hdf4_examples" "${PREFIX}/examples" || true
