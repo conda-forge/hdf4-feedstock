@@ -23,6 +23,9 @@ build:
     # change SONAMEs with bugfix rev.
     #    https://abi-laboratory.pro/tracker/timeline/hdf5/
     - {{ pin_subpackage('hdf4', max_pin='x.x.x') }}
+  ignore_run_exports_from:
+    # The Fortran libraries need no gfortran runtime; don't make every hdf4 user pull it in.
+    - {{ compiler('fortran') }}  # [not win]
 
 requirements:
   build:
@@ -41,8 +44,13 @@ requirements:
 test:
   files:
     - sdrt.f90
+    - h4cctest.c
+    - cmaketest/CMakeLists.txt
   requires:
+    - {{ compiler('c') }}  # [not win]
     - {{ compiler('fortran') }}  # [not win]
+    - cmake  # [not win]
+    - ninja  # [not win]
   commands:
     - hdiff -V  # [not win]
     - h4_ncgen -V  # [not win]
@@ -66,6 +74,13 @@ test:
     # Write and read back an SDS and attribute through the Fortran SD API.
     - ${FC} -I${PREFIX}/include sdrt.f90 -L${PREFIX}/lib -Wl,-rpath,${PREFIX}/lib -lmfhdf_fortran -lhdf_fortran -lmfhdf_fcstub -lhdf_fcstub -lmfhdf -ldf -o sdrt  # [not win]
     - ./sdrt  # [not win]
+    # h4cc must work from the installed package, static (its default) and shared.
+    - test -z "$(grep -l _build_env ${PREFIX}/bin/h4cc)"  # [not win]
+    - h4cc h4cctest.c -o h4cc-static && ./h4cc-static  # [not win]
+    - h4cc -shlib h4cctest.c -o h4cc-shared && ./h4cc-shared  # [not win]
+    # hdf4-config.cmake must give working C library targets.
+    - cmake -G Ninja -S cmaketest -B cmakebuild -D CMAKE_PREFIX_PATH=${PREFIX}  # [not win]
+    - cmake --build cmakebuild && (cd cmakebuild && ./h4cctest)  # [not win]
 
 about:
   home: http://www.hdfgroup.org/HDF4/

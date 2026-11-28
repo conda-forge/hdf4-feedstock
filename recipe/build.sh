@@ -84,7 +84,23 @@ done
 # alloc.h/glist.h are internal and unused by any installed header.  The
 # pkg-config file is new and malformed (-l/abs/path/libjpeg).
 rm -f "${PREFIX}"/include/{netcdf.inc,error.h,alloc.h,glist.h}
-rm -f "${PREFIX}"/lib/pkgconfig/df-*.pc
+rm -f "${PREFIX}"/lib/pkgconfig/{df,hdf}-*.pc
+rm -f "${PREFIX}"/share/{COPYING,RELEASE.txt,USING_HDF4_CMake.txt}
+
+# CMake installs a stub h4cc that calls the build-env compiler and the deleted
+# .pc file; install the autotools h4cc instead, configured as autotools would.
+h4_libs="-ljpeg -lz"
+if [[ -e "${PREFIX}/lib/libxdr${SHLIB_EXT}" ]]; then
+    h4_libs="-lxdr ${h4_libs}"  # macOS: libmfhdf uses the bundled XDR
+fi
+sed -e "s|@prefix@|${PREFIX}|" -e 's|@exec_prefix@|${prefix}|' \
+    -e 's|@libdir@|${exec_prefix}/lib|' -e 's|@includedir@|${prefix}/include|' \
+    -e "s|@host_os@|${target_platform}|" -e "s|@CC@|$(basename "${CC}")|" \
+    -e 's|@CFLAGS@|-O2|' -e 's|@CPPFLAGS@||' \
+    -e "s|@LDFLAGS@|-Wl,-rpath,${PREFIX}/lib|" -e "s|@LIBS@|${h4_libs}|" \
+    -e 's|@enable_static@|yes|' \
+    "${SRC_DIR}/hdf/util/h4cc.in" > "${PREFIX}/bin/h4cc"
+chmod 755 "${PREFIX}/bin/h4cc"
 
 # Strip docs/man/examples we do not ship.
 rm -rf "${PREFIX}/share/man" "${PREFIX}/share/hdf4_examples" "${PREFIX}/examples" || true

@@ -1,0 +1,10 @@
+# hdf4-config.cmake must give C library targets, not just HDF4_FOUND.
+# (Its components are read from HDF4_FIND_COMPONENTS, so use the HDF4 name.)
+cmake_minimum_required(VERSION 3.18)
+project(h4cmaketest C)
+find_package(HDF4 CONFIG REQUIRED COMPONENTS C shared static)
+if(NOT HDF4_C_SHARED_LIBRARY OR NOT HDF4_C_STATIC_LIBRARY)
+  message(FATAL_ERROR "hdf4-config.cmake gave no C libraries: shared='${HDF4_C_SHARED_LIBRARY}' static='${HDF4_C_STATIC_LIBRARY}'")
+endif()
+add_executable(h4cctest ../h4cctest.c)
+target_link_libraries(h4cctest ${HDF4_C_SHARED_LIBRARY})
