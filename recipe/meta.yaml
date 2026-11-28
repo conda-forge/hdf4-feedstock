@@ -16,6 +16,7 @@ source:
     - patches/file-c-unistd.patch  # access() undeclared: error under GCC 14+/clang 16+
     - patches/lp64-aarch64-ppc64.patch  # nclong size: aarch64/ppc64 missing from 64-bit #if lists
     - patches/cmake-keep-autotools-abi.patch  # libdf.so.0 / libmfhdf.so.0, as autotools built them
+    - patches/cmake-config-fortran-targets.patch  # COMPONENTS Fortran named non-existent hdf4:: targets
 
 build:
   number: 8
@@ -51,6 +52,8 @@ test:
     - {{ compiler('fortran') }}  # [not win]
     - cmake  # [not win]
     - ninja  # [not win]
+    # h4cc and the static CMake targets link -lz, which needs zlib's libz.so (as before).
+    - zlib  # [not win]
   commands:
     - hdiff -V  # [not win]
     - h4_ncgen -V  # [not win]
@@ -76,11 +79,17 @@ test:
     - ./sdrt  # [not win]
     # h4cc must work from the installed package, static (its default) and shared.
     - test -z "$(grep -l _build_env ${PREFIX}/bin/h4cc)"  # [not win]
-    - h4cc h4cctest.c -o h4cc-static && ./h4cc-static  # [not win]
-    - h4cc -shlib h4cctest.c -o h4cc-shared && ./h4cc-shared  # [not win]
-    # hdf4-config.cmake must give working C library targets.
+    # (One command per line: under set -e a failure left of && does not stop the test.)
+    - h4cc h4cctest.c -o h4cc-static  # [not win]
+    - ./h4cc-static  # [not win]
+    - h4cc -shlib h4cctest.c -o h4cc-shared  # [not win]
+    - ./h4cc-shared  # [not win]
+    # hdf4-config.cmake must give working C (shared, static) and Fortran targets.
     - cmake -G Ninja -S cmaketest -B cmakebuild -D CMAKE_PREFIX_PATH=${PREFIX}  # [not win]
-    - cmake --build cmakebuild && (cd cmakebuild && ./h4cctest)  # [not win]
+    - cmake --build cmakebuild  # [not win]
+    - cmakebuild/h4c-shared  # [not win]
+    - cmakebuild/h4c-static  # [not win]
+    - cmakebuild/h4f-shared  # [not win]
 
 about:
   home: http://www.hdfgroup.org/HDF4/
