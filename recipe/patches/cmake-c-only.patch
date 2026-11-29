@@ -1,0 +1,101 @@
+Declare C in every bare project() so CMake does not require a C++ compiler; HDF4 has no C++ sources.
+
+--- a/hdf/CMakeLists.txt
++++ b/hdf/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_HDF)
++project (HDF4_HDF C)
+ 
+ #-----------------------------------------------------------------------------
+ # Option to build HDF4 Utilities
+--- a/mfhdf/CMakeLists.txt
++++ b/mfhdf/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF)
++project (HDF4_MFHDF C)
+ 
+ #-----------------------------------------------------------------------------
+ # Option to build HDF4 Tools
+--- a/mfhdf/dumper/CMakeLists.txt
++++ b/mfhdf/dumper/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_DUMPER)
++project (HDF4_MFHDF_DUMPER C)
+ 
+ set (hdp_SRCS
+     ${HDF4_MFHDF_DUMPER_SOURCE_DIR}/hdp.c
+--- a/mfhdf/examples/CMakeLists.txt
++++ b/mfhdf/examples/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_EXAMPLES)
++project (HDF4_MFHDF_EXAMPLES C)
+ 
+ #-----------------------------------------------------------------------------
+ # Define Sources
+--- a/mfhdf/hdfimport/CMakeLists.txt
++++ b/mfhdf/hdfimport/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_HDFIMPORT)
++project (HDF4_MFHDF_HDFIMPORT C)
+ 
+ if (WIN32)
+   set (CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /NODEFAULTLIB:LIBCMT")
+--- a/mfhdf/hdiff/CMakeLists.txt
++++ b/mfhdf/hdiff/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_HDIFF)
++project (HDF4_MFHDF_HDIFF C)
+ 
+ if (WIN32)
+   set (CMAKE_EXE_LINKER_FLAGS_DEBUG "${CMAKE_EXE_LINKER_FLAGS_DEBUG} /NODEFAULTLIB:LIBCMT")
+--- a/mfhdf/hrepack/CMakeLists.txt
++++ b/mfhdf/hrepack/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_HREPACK)
++project (HDF4_MFHDF_HREPACK C)
+ 
+ #INCLUDE_DIRECTORIES (${HDF4_SOURCE_DIR}/mfhdf/hdiff)
+ 
+--- a/mfhdf/ncdump/CMakeLists.txt
++++ b/mfhdf/ncdump/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_NCDUMP)
++project (HDF4_MFHDF_NCDUMP C)
+ 
+ if (HDF4_BUILD_XDR_LIB)
+   INCLUDE_DIRECTORIES (${HDF4_MFHDF_XDR_DIR})
+--- a/mfhdf/ncgen/CMakeLists.txt
++++ b/mfhdf/ncgen/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_NCGEN)
++project (HDF4_MFHDF_NCGEN C)
+ 
+ INCLUDE_DIRECTORIES (
+     ${HDF4_MFHDF_NCGEN_SOURCE_DIR}
+--- a/mfhdf/nctest/CMakeLists.txt
++++ b/mfhdf/nctest/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_NCTEST)
++project (HDF4_MFHDF_NCTEST C)
+ 
+ set (nctest_SRCS
+     ${HDF4_MFHDF_NCTEST_SOURCE_DIR}/add.c
+--- a/mfhdf/test/CMakeLists.txt
++++ b/mfhdf/test/CMakeLists.txt
+@@ -1,5 +1,5 @@
+ cmake_minimum_required (VERSION 3.10)
+-project (HDF4_MFHDF_TEST)
++project (HDF4_MFHDF_TEST C)
+ 
+ set (hdftest_SRCS
+     ${HDF4_MFHDF_TEST_SOURCE_DIR}/hdftest.c

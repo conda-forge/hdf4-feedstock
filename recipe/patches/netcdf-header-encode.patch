@@ -1,0 +1,80 @@
+Description: Rewrite netCDF headers with their real values, and never over the data
+ An in-place header rewrite of a netCDF-format file through the SD API (e.g.
+ SDsetattr, then SDend) encoded temporaries initialised to 0 instead of the
+ array counts and each variable's type and length (array.c, var.c), and an
+ uninitialised magic number (cdf.c): the file became unreadable while every call
+ returned success.  Encode the real values; decoding overwrites them as before.
+ .
+ The rewrite does not move the data, so a header that grows (a new attribute)
+ overwrote the first variable's data.  Refuse that instead (SDend fails and the
+ file is left as it was); ncredef/ncendef, which copy the file, are unaffected.
+Author: Ash Pera <ashley.pera@noaa.gov>
+Forwarded: no
+Last-Updated: 2026-11-28
+--- a/mfhdf/libsrc/array.c
++++ b/mfhdf/libsrc/array.c
+@@ -594,7 +594,7 @@
+ 
+ #endif
+     {
+-        u_long temp_count = 0;
++        u_long temp_count = *countp;  /* encoded; overwritten on decode */
+         if (! xdr_u_long(xdrs, &temp_count)) {
+             NCadvise(NC_EXDR, "xdr_NC_array:xdr_u_long") ;
+             return (FALSE);
+--- a/mfhdf/libsrc/var.c
++++ b/mfhdf/libsrc/var.c
+@@ -874,7 +874,7 @@
+ #else
+     /* Using static variable seemed to help prevent bad memory accesses */
+     {
+-        int temp_type = 0;
++        int temp_type = (int)(*vpp)->type;  /* encoded; overwritten on decode */
+         if (! xdr_int(xdrs, &temp_type)) {
+             return (FALSE);
+         }
+@@ -883,7 +883,7 @@
+ 
+ #endif
+     {
+-        u_long temp_len = 0;
++        u_long temp_len = (*vpp)->len;  /* encoded; overwritten on decode */
+         if (! xdr_u_long(xdrs, &temp_len)) {
+             return (FALSE);
+         }
+--- a/mfhdf/libsrc/cdf.c
++++ b/mfhdf/libsrc/cdf.c
+@@ -645,7 +645,7 @@
+     NC **handlep;
+ {
+ 
+-    u_long    magic;
++    u_long    magic = NCMAGIC;  /* encoded; overwritten on decode */
+ 
+     if( xdrs->x_op == XDR_FREE)
+       {
+@@ -658,6 +658,24 @@
+           if( !xdr_setpos(xdrs, 0) )
+             {
+                 nc_serror("Can't set position to begin") ;
++                return(FALSE) ;
++            }
++      }
++
++    /* The header is rewritten in place and the data is not moved, so refuse a
++       header that would grow into the first variable's data. */
++    if( xdrs->x_op == XDR_ENCODE && (*handlep)->vars != NULL
++        && (*handlep)->vars->count > 0 )
++      {
++          NC_var **vpp = (NC_var **)(*handlep)->vars->values ;
++          long first = vpp[0]->begin ;
++          unsigned ii ;
++          for(ii = 1 ; ii < (*handlep)->vars->count ; ii++)
++              if(vpp[ii]->begin < first)
++                  first = vpp[ii]->begin ;
++          if( (long)NC_xlen_cdf(*handlep) > first )
++            {
++                NCadvise(NC_EINVAL, "header would overwrite data") ;
+                 return(FALSE) ;
+             }
+       }

@@ -1,0 +1,78 @@
+SDend and ncclose: when writing the header (or record count) fails, still close and free the file and return FAIL, so its id and descriptor are not leaked.
+
+--- a/mfhdf/libsrc/file.c
++++ b/mfhdf/libsrc/file.c
+@@ -1058,6 +1058,7 @@
+ int cdfid ;
+ {
+     NC *handle ;
++    int status = 0 ;
+ 
+     cdf_routine_name = "ncclose" ;
+ 
+@@ -1075,15 +1076,16 @@
+     else if(handle->flags & NC_RDWR)
+         {
+         handle->xdrs->x_op = XDR_ENCODE ;
++        /* on failure still close and free, so the id and descriptor are not leaked */
+         if(handle->flags & NC_HDIRTY)
+             {
+                 if(!xdr_cdf(handle->xdrs, &handle) )
+-                    return(-1) ;
++                    status = -1 ;
+             }
+         else if(handle->flags & NC_NDIRTY)
+             {
+                 if(!xdr_numrecs(handle->xdrs, handle) )
+-                    return(-1) ;
++                    status = -1 ;
+             }
+     }
+ 
+@@ -1103,7 +1105,7 @@
+     /* if the _cdf list is empty, deallocate and reset it to NULL */
+     if (_ncdf == 0)
+         ncreset_cdflist();
+-    return(0) ;
++    return(status) ;
+ }
+ 
+ int
+--- a/mfhdf/libsrc/mfsd.c
++++ b/mfhdf/libsrc/mfsd.c
+@@ -455,10 +455,14 @@
+         handle->xdrs->x_op = XDR_ENCODE;
+ 
+         /* see if the meta-data needs to be updated */
++        /* on failure still close the file (below), so it is not leaked */
+         if(handle->flags & NC_HDIRTY)
+           {
+             if(!xdr_cdf(handle->xdrs, &handle))
+-            HGOTO_ERROR(DFE_XDRERROR, FAIL);
++              {
++                HERROR(DFE_XDRERROR);
++                ret_value = FAIL;
++              }
+ 
+             handle->flags &= ~(NC_NDIRTY | NC_HDIRTY);
+           }
+@@ -470,7 +474,8 @@
+                 {
+                     if(!xdr_numrecs(handle->xdrs, handle))
+                       {
+-                         HGOTO_ERROR(DFE_XDRERROR, FAIL);
++                         HERROR(DFE_XDRERROR);
++                         ret_value = FAIL;
+                       }
+ 
+                     if (handle->file_type != HDF_FILE)
+@@ -482,7 +487,8 @@
+ #endif /* SYNC_ON_EACC */
+ 
+     /* call netCDF close */
+-    ret_value = ncclose(cdfid);
++    if (ncclose(cdfid) == FAIL)
++        ret_value = FAIL;
+ 
+ done:
+     if (ret_value == FAIL)

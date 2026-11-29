@@ -1,0 +1,30 @@
+Description: Do not use the big-endian long offset in XDR get/putlong on ppc64le
+ xdrposix_getlong/putlong move the 4 bytes of a 32-bit XDR value to the high
+ half of an 8-byte long on __powerpc64__, which is right only for big-endian.
+ On ppc64le every long read through HDF4's XDR code (netCDF-format files,
+ including their header counts) becomes 0, and every long written takes 4 bytes
+ from past the value.  Use the offset only when the target is not
+ little-endian, as hdfi.h already does for the number format.
+Author: Ash Pera <ashley.pera@noaa.gov>
+Forwarded: no
+Last-Updated: 2026-11-28
+--- a/mfhdf/libsrc/xdrposix.c
++++ b/mfhdf/libsrc/xdrposix.c
+@@ -442,7 +442,7 @@
+     long *lp;
+ {
+     unsigned char *up = (unsigned char *)lp ;
+-#if (defined AIX5L64 || defined __powerpc64__ || (defined __hpux && __LP64__))
++#if (defined AIX5L64 || (defined __powerpc64__ && !defined __LITTLE_ENDIAN__) || (defined __hpux && __LP64__))
+     *lp = 0 ;
+     up += (sizeof(long) - 4) ;
+ #endif
+@@ -465,7 +465,7 @@
+     netlong mycopy = htonl(*lp);
+     up = (unsigned char *)&mycopy;
+ #endif
+-#if (defined AIX5L64  || defined __powerpc64__ || (defined __hpux && __LP64__))
++#if (defined AIX5L64  || (defined __powerpc64__ && !defined __LITTLE_ENDIAN__) || (defined __hpux && __LP64__))
+     up += (sizeof(long) - 4) ;
+ #endif
+ 

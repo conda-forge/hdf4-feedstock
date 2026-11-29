@@ -1,0 +1,12 @@
+netcdf c {
+dimensions:
+  x = 3 ;
+  t = UNLIMITED ;
+variables:
+  int v(x) ;
+    v:a = 5 ;
+  int r(t) ;
+data:
+  v = 1, -2, 2147483647 ;
+  r = 10, 20 ;
+}
