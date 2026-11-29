@@ -26,14 +26,14 @@ source:
     - patches/netcdf-single-recvar-read.patch  # a netCDF file's only 1-D record variable could not be read
 
 build:
-  number: 8
+  number: 9
   run_exports:
     # change SONAMEs with bugfix rev.
     #    https://abi-laboratory.pro/tracker/timeline/hdf5/
     - {{ pin_subpackage('hdf4', max_pin='x.x.x') }}
   ignore_run_exports_from:
     # The Fortran libraries need no gfortran runtime; don't make every hdf4 user pull it in.
-    - {{ compiler('fortran') }}  # [not win]
+    - {{ compiler("fortran") }}
 
 requirements:
   build:
@@ -43,7 +43,7 @@ requirements:
     - flex        # [not win]
     - {{ compiler('c') }}
     - {{ stdlib("c") }}
-    - {{ compiler('fortran') }}  # [not win]
+    - {{ compiler("fortran") }}
   host:
     - zlib
     - libjpeg-turbo
@@ -59,7 +59,7 @@ test:
   requires:
     - {{ compiler('c') }}  # [not win]
     - {{ stdlib('c') }}  # [not win]
-    - {{ compiler('fortran') }}  # [not win]
+    - {{ compiler("fortran") }}
     - cmake  # [not win]
     - ninja  # [not win]
     - libnetcdf  # [not win]
