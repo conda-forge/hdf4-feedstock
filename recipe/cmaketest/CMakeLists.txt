@@ -10,9 +10,7 @@ foreach(v HDF4_C_SHARED_LIBRARY HDF4_C_STATIC_LIBRARY HDF4_FORTRAN_SHARED_LIBRAR
 endforeach()
 add_executable(h4c-shared ../h4cctest.c)
 target_link_libraries(h4c-shared ${HDF4_C_SHARED_LIBRARY})
-if(APPLE)  # static links on linux fail: libmfhdf.a needs xdr_*, unlinkable there
-  add_executable(h4c-static ../h4cctest.c)
-  target_link_libraries(h4c-static ${HDF4_C_STATIC_LIBRARY})
-endif()
+add_executable(h4c-static ../h4cctest.c)
+target_link_libraries(h4c-static ${HDF4_C_STATIC_LIBRARY})
 add_executable(h4f-shared ../sdrt.f90)
 target_link_libraries(h4f-shared ${HDF4_FORTRAN_SHARED_LIBRARY})

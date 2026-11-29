@@ -22,6 +22,8 @@ source:
     - patches/cmake-c-only.patch  # bare project() also enabled CXX; HDF4 has no C++ sources
     - patches/ncdump-nclong-format.patch  # h4_ncdump printed negative longs as large positives
     - patches/netcdf-header-encode.patch  # rewriting a netCDF header wrote zero counts and a garbage magic
+    - patches/close-on-header-error.patch  # a failed header write left the file open and its id unusable
+    - patches/netcdf-single-recvar-read.patch  # a netCDF file's only 1-D record variable could not be read
 
 build:
   number: 8
@@ -56,6 +58,7 @@ test:
     - nc3write.c
   requires:
     - {{ compiler('c') }}  # [not win]
+    - {{ stdlib('c') }}  # [not win]
     - {{ compiler('fortran') }}  # [not win]
     - cmake  # [not win]
     - ninja  # [not win]
@@ -94,13 +97,16 @@ test:
     - ./sdrt  # [not win]
     # h4cc and CMake must work without the zlib dev package (only libzlib is a dependency).
     - test ! -e ${PREFIX}/lib/libz${SHLIB_EXT}  # [not win]
+    - test -f ${PREFIX}/bin/h4cc  # [not win]
+    - test -f ${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake  # [not win]
+    - test -f ${PREFIX}/lib/libhdf4.settings  # [not win]
     - test -z "$(grep -lE 'lib/libz[.](so|dylib)[;\"]' ${PREFIX}/bin/h4cc ${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake)"  # [not win]
     # h4cc must work from the installed package, static (its default) and shared.
     - test -z "$(grep -l _build_env ${PREFIX}/bin/h4cc ${PREFIX}/lib/libhdf4.settings)"  # [not win]
     # (One command per line: under set -e a failure left of && does not stop the test.)
-    # Static links on linux fail: libmfhdf.a needs xdr_*, unlinkable there (also with build 7).
-    - h4cc h4cctest.c -o h4cc-static  # [osx]
-    - ./h4cc-static  # [osx]
+    # Static links on linux need a sysroot with SunRPC (glibc < 2.26), as the build uses: libmfhdf.a needs xdr_*.
+    - h4cc h4cctest.c -o h4cc-static  # [not win]
+    - ./h4cc-static  # [not win]
     # conda's zlib, not the SDK's.
     - ${OTOOL} -L h4cc-static | grep -q '@rpath/libz'  # [osx]
     - h4cc -shlib h4cctest.c -o h4cc-shared  # [not win]
@@ -109,13 +115,15 @@ test:
     - cmake -G Ninja -S cmaketest -B cmakebuild -D CMAKE_PREFIX_PATH=${PREFIX}  # [not win]
     - cmake --build cmakebuild  # [not win]
     - cmakebuild/h4c-shared  # [not win]
-    - cmakebuild/h4c-static  # [osx]
+    - cmakebuild/h4c-static  # [not win]
     - cmakebuild/h4f-shared  # [not win]
     # Read a netCDF-classic file (HDF4's own XDR code path) written by netcdf-c.
     - ncgen -k classic -b -o nc3test.nc nc3test.cdl  # [not win]
     - h4cc -shlib nc3read.c -o nc3read  # [not win]
     - ./nc3read  # [not win]
-    - h4_ncdump nc3test.nc | grep -q 'v = 1, -2, 2147483647'  # [not win]
+    - h4_ncdump nc3test.nc > nc3h4.cdl  # [not win]
+    - grep -q 'v = 1, -2, 2147483647' nc3h4.cdl  # [not win]
+    - grep -q 'r = 10, 20' nc3h4.cdl  # [not win]
     # Header rewrites through the SD API (see nc3write.c); netcdf-c must still read the file.
     - cp nc3test.nc nc3w.nc  # [not win]
     - h4cc -shlib nc3write.c -o nc3write  # [not win]
@@ -123,6 +131,7 @@ test:
     - ncdump nc3w.nc > nc3w.cdl  # [not win]
     - grep -q 'v:a = 7' nc3w.cdl  # [not win]
     - grep -q 'v = 1, -2, 2147483647' nc3w.cdl  # [not win]
+    - grep -q 'r = 10, 20' nc3w.cdl  # [not win]
 
 about:
   home: http://www.hdfgroup.org/HDF4/

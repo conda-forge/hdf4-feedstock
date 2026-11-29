@@ -1,0 +1,29 @@
+Reading the only, 1-D record variable of a netCDF file failed: NCsimplerecio checked vp->numrecs, which only HDF files set; netCDF keeps the count in handle->numrecs.
+
+--- a/mfhdf/libsrc/putget.c
++++ b/mfhdf/libsrc/putget.c
+@@ -2097,11 +2097,20 @@
+            caused the second dataset to contain garbage. */
+     /* After fixing HDFFR-1385, need to reassess this issue. -BMR */
+     newrecs = (*start + *edges) - vp->numrecs ;
+-    if(handle->xdrs->x_op != XDR_ENCODE && newrecs > 0)
++    if(handle->xdrs->x_op != XDR_ENCODE)
+       {
+-          NCadvise(NC_EINVALCOORDS, "%s: Invalid Coordinates",
+-                   vp->name->values) ;
+-          return -1 ;
++          long nrecs = vp->numrecs ;
++#ifdef HDF
++          if(handle->file_type != HDF_FILE) /* netCDF keeps the count in the handle */
++              nrecs = handle->numrecs ;
++#endif
++          if(*start + *edges > nrecs)
++            {
++                NCadvise(NC_EINVALCOORDS, "%s: Invalid Coordinates",
++                         vp->name->values) ;
++                return -1 ;
++            }
++          newrecs = 0 ;
+       }
+ 
+     offset = NC_varoffset(handle, vp, start) ;
