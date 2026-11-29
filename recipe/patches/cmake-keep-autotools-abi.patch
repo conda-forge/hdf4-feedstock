@@ -1,0 +1,39 @@
+Description: Keep the autotools library names and versions in the CMake build
+ The autotools build installs libdf.so.0 and libmfhdf.so.0 (libdf.0.dylib and
+ libmfhdf.0.dylib, compatibility version 1.0.0, on macOS).  The CMake build
+ names the core library libhdf and versions both 4.x, so every binary linked
+ against the autotools libraries would fail to load.  Outside Windows, which
+ already builds with CMake, keep the autotools file name and versions.  Only
+ the file name changes: the CMake targets stay hdf-static/hdf-shared, which
+ hdf4-config.cmake's component lookup expects.
+Author: Ash Pera <ashley.pera@noaa.gov>
+Forwarded: not-needed (conda-forge ABI compatibility)
+Last-Updated: 2026-11-28
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -151,6 +151,10 @@
+ # Set the true names of all the libraries if customized by external project
+ #-----------------------------------------------------------------------------
+ set (HDF4_SRC_LIB_NAME          "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_SRC_LIB_CORENAME}")
++if (NOT WIN32)
++  # The autotools file name, libdf; the targets keep the hdf name.
++  set (HDF4_SRC_LIB_NAME        "${HDF4_EXTERNAL_LIB_PREFIX}df")
++endif ()
+ set (HDF4_SRC_FCSTUB_LIB_NAME   "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_SRC_FCSTUB_LIB_CORENAME}")
+ set (HDF4_SRC_FORTRAN_LIB_NAME  "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_SRC_FORTRAN_LIB_CORENAME}")
+ set (HDF4_MF_LIB_NAME           "${HDF4_EXTERNAL_LIB_PREFIX}${HDF4_MF_LIB_CORENAME}")
+@@ -244,6 +248,14 @@
+ set (HDF4_PACKAGE_BUGREPORT "help@hdfgroup.org")
+ set (HDF4_PACKAGE_SOVERSION "${H4_VERS_MAJOR}.${H4_VERS_RELEASE}.${H4_VERS_MINOR}")
+ set (HDF4_PACKAGE_SOVERSION_MAJOR "${H4_VERS_MAJOR}")
++if (NOT WIN32)
++  # Keep the autotools library ABI (libdf.so.0 / libmfhdf.so.0, Mach-O
++  # compatibility version 1.0.0) so binaries linked against it keep loading.
++  set (HDF4_PACKAGE_SOVERSION "0.0.0")
++  set (HDF4_PACKAGE_SOVERSION_MAJOR "0")
++  set (HDF4_SOVERS_INTERFACE "1")
++  set (HDF4_SOVERS_MINOR "0")
++endif ()
+ 
+ #-----------------------------------------------------------------------------
+ # Include some macros for reusable code

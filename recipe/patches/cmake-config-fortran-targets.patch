@@ -1,0 +1,16 @@
+hdf4-config.cmake names the Fortran component's mfhdf_fcstub/mfhdf_fortran
+targets hdf4::..., but they are exported without a namespace, so
+find_package(HDF4 COMPONENTS Fortran) fails to link.  Use the same prefix as
+the other names on the line.
+
+--- a/config/cmake/hdf4-config.cmake.in	2026-11-28 13:23:11
++++ b/config/cmake/hdf4-config.cmake.in	2026-11-28 13:23:11
+@@ -149,7 +149,7 @@
+           else ()
+             set (${HDF4_PACKAGE_NAME}_${libtype}_${comp}_FOUND 1)
+             string(TOUPPER ${HDF4_PACKAGE_NAME}_${comp}_${libtype}_LIBRARY COMP_LIBRARY)
+-            set (${COMP_LIBRARY} ${${COMP_LIBRARY}} @HDF_PACKAGE_NAMESPACE@${hdf4_comp2}-${libtype} @HDF_PACKAGE_NAMESPACE@${hdf4_comp}-${libtype} @HDF4_PACKAGE@::mf${hdf4_comp2}-${libtype} @HDF4_PACKAGE@::mf${hdf4_comp}-${libtype})
++            set (${COMP_LIBRARY} ${${COMP_LIBRARY}} @HDF_PACKAGE_NAMESPACE@${hdf4_comp2}-${libtype} @HDF_PACKAGE_NAMESPACE@${hdf4_comp}-${libtype} @HDF_PACKAGE_NAMESPACE@mf${hdf4_comp2}-${libtype} @HDF_PACKAGE_NAMESPACE@mf${hdf4_comp}-${libtype})
+           endif ()
+         else ()
+           set (${HDF4_PACKAGE_NAME}_${libtype}_${comp}_FOUND 1)

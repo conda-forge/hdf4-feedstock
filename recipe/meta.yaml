@@ -9,49 +9,130 @@ source:
   sha256: bde035ef5a1cd5fdbd0a7f1fa5c17e98bbd599300189ac4d234f16e9bb7bcb12
   patches:
     - patches/max_files.patch
-    - patches/0001-Don-t-build-ctest0-and-run-ncgen-when-not-testing.patch
     - patches/debian/64bit.patch
     - patches/debian/hdf-4.2.10-aarch64.patch
     - patches/debian/hdfi.h.patch
-    - patches/0002-Fix-build-errors-on-Windows-for-ARM64.patch
-    - patches/0003-Fix-modern-Clang-build.patch
-    - patches/0004-Fix-modern-GCC-build.patch
+    - patches/0002-Fix-build-errors-on-Windows-for-ARM64.patch  # [win and arm64]
     - patches/debian/spelling-errors.patch
+    - patches/file-c-unistd.patch  # access() undeclared: error under GCC 14+/clang 16+
+    - patches/lp64-aarch64-ppc64.patch  # nclong size: aarch64/ppc64 missing from 64-bit #if lists
+    - patches/ppc64le-xdr-long.patch  # XDR get/putlong used the big-endian offset on ppc64le
+    - patches/cmake-keep-autotools-abi.patch  # libdf.so.0 / libmfhdf.so.0, as autotools built them
+    - patches/cmake-config-fortran-targets.patch  # COMPONENTS Fortran named non-existent hdf4:: targets
+    - patches/cmake-xdr-lib-name.patch  # bundled XDR (macOS) as libhdf4_xdr, not the generic libxdr
+    - patches/cmake-c-only.patch  # bare project() also enabled CXX; HDF4 has no C++ sources
+    - patches/ncdump-nclong-format.patch  # h4_ncdump printed negative longs as large positives
+    - patches/netcdf-header-encode.patch  # rewriting a netCDF header wrote zero counts and a garbage magic
+    - patches/close-on-header-error.patch  # a failed header write left the file open and its id unusable
+    - patches/netcdf-single-recvar-read.patch  # a netCDF file's only 1-D record variable could not be read
 
 build:
-  number: 8
+  number: 10
   run_exports:
     # change SONAMEs with bugfix rev.
     #    https://abi-laboratory.pro/tracker/timeline/hdf5/
     - {{ pin_subpackage('hdf4', max_pin='x.x.x') }}
+  ignore_run_exports_from:
+    # The Fortran libraries need no gfortran runtime; don't make every hdf4 user pull it in.
+    - {{ compiler('fortran') }}  # [not win]
 
 requirements:
   build:
-    - cmake       # [win]
+    - cmake
+    - ninja
     - bison       # [not win]
     - flex        # [not win]
-    - make        # [not win]
-    # To build this on ppc64le we need to run autoreconf so:
-    - libtool     # [not win]
-    - automake    # [not win]
-    - autoconf    # [not win]
     - {{ compiler('c') }}
-    - {{ compiler('cxx') }}
-    - {{ stdlib('c') }}
-    - gnuconfig   # [unix]
+    - {{ stdlib("c") }}
+    - {{ compiler('fortran') }}  # [not win]
   host:
     - zlib
     - libjpeg-turbo
 
 test:
+  files:
+    - sdrt.f90
+    - h4cctest.c
+    - cmaketest/CMakeLists.txt
+    - nc3test.cdl
+    - nc3read.c
+    - nc3write.c
+  requires:
+    - {{ compiler('c') }}  # [not win]
+    - {{ stdlib('c') }}  # [not win]
+    - {{ compiler('fortran') }}  # [not win]
+    - cmake  # [not win]
+    - ninja  # [not win]
+    - libnetcdf  # [not win]
   commands:
     - hdiff -V  # [not win]
     - h4_ncgen -V  # [not win]
     - h4_ncdump -V  # [not win]
+    - h4_ncdump-shared -V  # [not win]
+    - test ! -e ${PREFIX}/bin/ncdump-shared  # [not win]
     - test -f ${PREFIX}/lib/libdf.a  # [not win]
     - test -f ${PREFIX}/lib/libmfhdf.a  # [not win]
     - test -f ${PREFIX}/lib/libdf${SHLIB_EXT}  # [not win]
     - test -f ${PREFIX}/lib/libmfhdf${SHLIB_EXT}  # [not win]
+    # Same sonames as the autotools builds, so existing downstream binaries load.
+    - test -f ${PREFIX}/lib/libdf.so.0  # [linux]
+    - test -f ${PREFIX}/lib/libmfhdf.so.0  # [linux]
+    - test -f ${PREFIX}/lib/libdf.0.dylib  # [osx]
+    - test -f ${PREFIX}/lib/libmfhdf.0.dylib  # [osx]
+    # Must not clobber netcdf-fortran's netcdf.inc or shadow glibc's <error.h>.
+    - test ! -e ${PREFIX}/include/netcdf.inc  # [not win]
+    - test ! -e ${PREFIX}/include/error.h  # [not win]
+    # macOS's bundled-XDR headers carry the hdf4_ prefix (h4cc and CMake tests compile mfhdf.h).
+    - test ! -e ${PREFIX}/include/types.h  # [not win]
+    - test ! -e ${PREFIX}/include/xdr.h  # [not win]
+    - test -f ${PREFIX}/include/hdf4_xdr.h  # [osx]
+    - test -f ${PREFIX}/lib/libhdf4_xdr.0.dylib  # [osx]
+    - test ! -e ${PREFIX}/lib/libxdr${SHLIB_EXT}  # [not win]
+    - test ! -e ${PREFIX}/lib/libxdr.a  # [not win]
+    # Fortran interface (the point of this build): free-form include + libraries.
+    - test -f ${PREFIX}/include/hdf.f90  # [not win]
+    - test -f ${PREFIX}/lib/libhdf_fortran${SHLIB_EXT}  # [not win]
+    - test -f ${PREFIX}/lib/libmfhdf_fortran${SHLIB_EXT}  # [not win]
+    # Write and read back an SDS and attribute through the Fortran SD API.
+    - ${FC} -I${PREFIX}/include sdrt.f90 -L${PREFIX}/lib -Wl,-rpath,${PREFIX}/lib -lmfhdf_fortran -lhdf_fortran -lmfhdf_fcstub -lhdf_fcstub -lmfhdf -ldf -o sdrt  # [not win]
+    - ./sdrt  # [not win]
+    # h4cc and CMake must work without the zlib dev package (only libzlib is a dependency).
+    - test ! -e ${PREFIX}/lib/libz${SHLIB_EXT}  # [not win]
+    - test -f ${PREFIX}/bin/h4cc  # [not win]
+    - test -f ${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake  # [not win]
+    - test -f ${PREFIX}/lib/libhdf4.settings  # [not win]
+    - test -z "$(grep -lE 'lib/libz[.](so|dylib)[;\"]' ${PREFIX}/bin/h4cc ${PREFIX}/share/cmake/hdf4/hdf4-targets.cmake)"  # [not win]
+    # h4cc must work from the installed package, static (its default) and shared.
+    - test -z "$(grep -l _build_env ${PREFIX}/bin/h4cc ${PREFIX}/lib/libhdf4.settings)"  # [not win]
+    # (One command per line: under set -e a failure left of && does not stop the test.)
+    # Static links on linux need a sysroot with SunRPC (glibc < 2.26), as the build uses: libmfhdf.a needs xdr_*.
+    - h4cc h4cctest.c -o h4cc-static  # [not win]
+    - ./h4cc-static  # [not win]
+    # conda's zlib, not the SDK's.
+    - ${OTOOL} -L h4cc-static | grep -q '@rpath/libz'  # [osx]
+    - h4cc -shlib h4cctest.c -o h4cc-shared  # [not win]
+    - ./h4cc-shared  # [not win]
+    # hdf4-config.cmake must give working C (shared, static) and Fortran targets.
+    - cmake -G Ninja -S cmaketest -B cmakebuild -D CMAKE_PREFIX_PATH=${PREFIX}  # [not win]
+    - cmake --build cmakebuild  # [not win]
+    - cmakebuild/h4c-shared  # [not win]
+    - cmakebuild/h4c-static  # [not win]
+    - cmakebuild/h4f-shared  # [not win]
+    # Read a netCDF-classic file (HDF4's own XDR code path) written by netcdf-c.
+    - ncgen -k classic -b -o nc3test.nc nc3test.cdl  # [not win]
+    - h4cc -shlib nc3read.c -o nc3read  # [not win]
+    - ./nc3read  # [not win]
+    - h4_ncdump nc3test.nc > nc3h4.cdl  # [not win]
+    - grep -q 'v = 1, -2, 2147483647' nc3h4.cdl  # [not win]
+    - grep -q 'r = 10, 20' nc3h4.cdl  # [not win]
+    # Header rewrites through the SD API (see nc3write.c); netcdf-c must still read the file.
+    - cp nc3test.nc nc3w.nc  # [not win]
+    - h4cc -shlib nc3write.c -o nc3write  # [not win]
+    - ./nc3write nc3w.nc  # [not win]
+    - ncdump nc3w.nc > nc3w.cdl  # [not win]
+    - grep -q 'v:a = 7' nc3w.cdl  # [not win]
+    - grep -q 'v = 1, -2, 2147483647' nc3w.cdl  # [not win]
+    - grep -q 'r = 10, 20' nc3w.cdl  # [not win]
 
 about:
   home: http://www.hdfgroup.org/HDF4/
@@ -64,6 +145,7 @@ about:
 
 extra:
   recipe-maintainers:
+    - pera-noaa
     - groutr
     - msarahan
     - ocefpaf
