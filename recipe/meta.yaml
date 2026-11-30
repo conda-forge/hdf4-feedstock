@@ -48,6 +48,9 @@ requirements:
   host:
     - zlib
     - libjpeg-turbo
+  run:
+    # hdf-static's link interface names zlibstatic.lib, which only the zlib package has.
+    - zlib  # [win]
 
 test:
   files:
@@ -58,11 +61,11 @@ test:
     - nc3read.c
     - nc3write.c
   requires:
-    - {{ compiler('c') }}  # [not win]
-    - {{ stdlib('c') }}  # [not win]
+    - {{ compiler('c') }}
+    - {{ stdlib('c') }}
     - {{ compiler('fortran') }}  # [not win]
-    - cmake  # [not win]
-    - ninja  # [not win]
+    - cmake
+    - ninja
     - libnetcdf  # [not win]
   commands:
     - hdiff -V  # [not win]
@@ -133,6 +136,33 @@ test:
     - grep -q 'v:a = 7' nc3w.cdl  # [not win]
     - grep -q 'v = 1, -2, 2147483647' nc3w.cdl  # [not win]
     - grep -q 'r = 10, 20' nc3w.cdl  # [not win]
+    # Windows: DLLs, import libraries and static libraries.
+    - if not exist "%LIBRARY_BIN%\hdf.dll" exit 1  # [win]
+    - if not exist "%LIBRARY_BIN%\mfhdf.dll" exit 1  # [win]
+    - if not exist "%LIBRARY_BIN%\xdr.dll" exit 1  # [win]
+    - if not exist "%LIBRARY_LIB%\hdf.lib" exit 1  # [win]
+    - if not exist "%LIBRARY_LIB%\mfhdf.lib" exit 1  # [win]
+    - if not exist "%LIBRARY_LIB%\libhdf.lib" exit 1  # [win]
+    - if not exist "%LIBRARY_LIB%\libmfhdf.lib" exit 1  # [win]
+    # find_package from the prefix alone, as downstream builds do (no HDF4_DIR).
+    - cmake -G Ninja -S cmaketest -B cmakebuild -D CMAKE_BUILD_TYPE=Release -D CMAKE_PREFIX_PATH="%LIBRARY_PREFIX%" -D H4TEST_FORTRAN=OFF  # [win]
+    - cmake --build cmakebuild  # [win]
+    - cmakebuild\h4c-shared.exe  # [win]
+    - cmakebuild\h4c-static.exe  # [win]
+    # The shared program loads mfhdf.dll; the static one must not load hdf.dll or mfhdf.dll.
+    - dumpbin /dependents cmakebuild\h4c-shared.exe | findstr /I /L /C:"mfhdf.dll"  # [win]
+    - dumpbin /dependents cmakebuild\h4c-static.exe | findstr /I /L /C:"hdf.dll" && exit 1 || ver >nul  # [win]
+    # The old location (reachable only via HDF4_DIR) still works; no other search path is allowed.
+    - cmake -G Ninja -S cmaketest -B cmakebuild-old -D CMAKE_BUILD_TYPE=Release -D HDF4_DIR:PATH="%LIBRARY_PREFIX%\cmake\hdf4" -D H4TEST_ONLY_HDF4_DIR=ON -D H4TEST_FORTRAN=OFF  # [win]
+    - cmake --build cmakebuild-old  # [win]
+    - cmakebuild-old\h4c-shared.exe  # [win]
+    # Malformed (unreplaced -lD:\bld\...\jpeg.lib); dropped as on Unix.
+    - if exist "%LIBRARY_LIB%\pkgconfig\hdf-{{ version }}.pc" exit 1  # [win]
+    # Native ARM64 code, not x64 code run under emulation.
+    - dumpbin /headers "%LIBRARY_BIN%\hdf.dll" | findstr /C:"machine (ARM64)"  # [win and arm64]
+    - dumpbin /headers "%LIBRARY_BIN%\mfhdf.dll" | findstr /C:"machine (ARM64)"  # [win and arm64]
+    - dumpbin /headers "%LIBRARY_BIN%\xdr.dll" | findstr /C:"machine (ARM64)"  # [win and arm64]
+    - dumpbin /headers cmakebuild\h4c-shared.exe | findstr /C:"machine (ARM64)"  # [win and arm64]
 
 about:
   home: http://www.hdfgroup.org/HDF4/
